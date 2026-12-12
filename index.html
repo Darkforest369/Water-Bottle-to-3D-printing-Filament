@@ -1,0 +1,1300 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PET Bottle to 3D Filament Machine</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --panel-width: 300px;
+      --bar-height: 92px;
+      --cyan: #39d7ff;
+      --orange: #ff8a32;
+      --blue: #3a87ff;
+      --red: #ff3f3f;
+      --magenta: #ff3bd4;
+      --green: #4cff91;
+      --yellow: #ffd83b;
+      --purple: #9d62ff;
+      --grey: #aab2bd;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #070d13;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #sceneContainer {
+      position: fixed;
+      inset: 0 var(--panel-width) var(--bar-height) 0;
+      background:
+        radial-gradient(circle at 40% 35%, rgba(28, 54, 77, .5), transparent 55%),
+        linear-gradient(135deg, #071018, #0a1119);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+
+    canvas:active {
+      cursor: grabbing;
+    }
+
+    #insulationToggle {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      height: 38px;
+      padding: 0 14px;
+      border: 1px solid rgba(120, 198, 231, .35);
+      border-radius: 8px;
+      color: #d9f7ff;
+      background: rgba(5, 13, 20, .82);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+      backdrop-filter: blur(8px);
+      cursor: pointer;
+      font-weight: 650;
+      font-size: 13px;
+      letter-spacing: .01em;
+    }
+
+    #insulationToggle:hover {
+      border-color: rgba(120, 198, 231, .75);
+    }
+
+    #insulationToggle::before {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #55606a;
+      box-shadow: 0 0 0 rgba(57, 215, 255, 0);
+      transition: background .35s ease, box-shadow .35s ease;
+    }
+
+    #insulationToggle.on::before {
+      background: var(--cyan);
+      box-shadow: 0 0 13px rgba(57, 215, 255, .85);
+    }
+
+    #infoPanel {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: var(--panel-width);
+      overflow-y: auto;
+      padding: 24px 22px 112px;
+      color: #dfe8ef;
+      background:
+        linear-gradient(180deg, rgba(18, 29, 40, .98), rgba(8, 14, 20, .98)),
+        #0b1219;
+      border-left: 1px solid rgba(134, 169, 190, .22);
+      box-shadow: -12px 0 35px rgba(0, 0, 0, .28);
+      scrollbar-width: thin;
+      scrollbar-color: #355064 #101923;
+    }
+
+    #infoPanel h1 {
+      margin: 0 0 5px;
+      font-size: 18px;
+      letter-spacing: .02em;
+    }
+
+    #infoPanel .subtitle {
+      margin: 0 0 22px;
+      color: #8194a4;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    #componentCard {
+      min-height: 246px;
+      padding: 18px;
+      border: 1px solid rgba(117, 154, 178, .22);
+      border-radius: 12px;
+      background: rgba(3, 9, 14, .45);
+      transition: border-color .35s ease, background .35s ease;
+    }
+
+    #componentCard.selected {
+      border-color: rgba(135, 210, 238, .45);
+      background: rgba(12, 25, 34, .72);
+    }
+
+    #componentName {
+      margin: 0 0 10px;
+      color: #f3f8fb;
+      font-size: 16px;
+    }
+
+    #colorRow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-bottom: 15px;
+      color: #91a4b4;
+      font-size: 12px;
+    }
+
+    #colorSwatch {
+      width: 18px;
+      height: 18px;
+      border: 1px solid rgba(255, 255, 255, .45);
+      border-radius: 4px;
+      background: #60717d;
+      box-shadow: 0 0 12px rgba(255, 255, 255, .12);
+    }
+
+    #componentDescription {
+      margin: 0 0 16px;
+      color: #bdcad3;
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    #specLabel {
+      margin: 0 0 6px;
+      color: #7790a1;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .13em;
+    }
+
+    #componentSpec {
+      margin: 0;
+      color: #e1eaf0;
+      font-size: 12px;
+      line-height: 1.55;
+    }
+
+    #legend {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .legendItem {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: #8498a7;
+      font-size: 10px;
+      line-height: 1.25;
+    }
+
+    .legendDot {
+      flex: 0 0 auto;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+
+    #bottomBar {
+      position: fixed;
+      left: 0;
+      bottom: 0;
+      width: calc(100% - var(--panel-width));
+      height: var(--bar-height);
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 18px;
+      padding: 10px 22px;
+      color: #dce8ef;
+      background: rgba(6, 12, 18, .94);
+      border-top: 1px solid rgba(120, 169, 191, .25);
+      box-shadow: 0 -12px 30px rgba(0, 0, 0, .25);
+      backdrop-filter: blur(12px);
+    }
+
+    #captionBlock {
+      min-width: 0;
+    }
+
+    #stepIndicator {
+      margin: 0 0 4px;
+      color: #6f8798;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .12em;
+    }
+
+    #caption {
+      margin: 0;
+      overflow: hidden;
+      color: #bdcbd4;
+      font-size: 12px;
+      line-height: 1.35;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    #stepButton {
+      min-width: 174px;
+      height: 42px;
+      padding: 0 20px;
+      border: 1px solid rgba(57, 215, 255, .48);
+      border-radius: 9px;
+      color: #e7fbff;
+      background: linear-gradient(135deg, rgba(24, 91, 113, .9), rgba(12, 50, 68, .9));
+      box-shadow: 0 5px 19px rgba(21, 130, 160, .22);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+
+    #stepButton:hover {
+      transform: translateY(-1px);
+      border-color: rgba(57, 215, 255, .9);
+      box-shadow: 0 7px 23px rgba(21, 130, 160, .36);
+    }
+
+    #progressBlock {
+      justify-self: end;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    #progressDots {
+      display: flex;
+      gap: 7px;
+    }
+
+    .progressDot {
+      width: 9px;
+      height: 9px;
+      border: 1px solid #526d7d;
+      border-radius: 50%;
+      background: #17242c;
+      transition: background .3s ease, box-shadow .3s ease, transform .3s ease;
+    }
+
+    .progressDot.active {
+      background: var(--cyan);
+      box-shadow: 0 0 10px rgba(57, 215, 255, .7);
+      transform: scale(1.15);
+    }
+
+    #processReadout {
+      min-height: 14px;
+      color: #75daef;
+      font-family: "Courier New", monospace;
+      font-size: 11px;
+      text-align: right;
+    }
+
+    #loading {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: grid;
+      place-items: center;
+      color: #bdefff;
+      background: #071018;
+      transition: opacity .45s ease;
+      pointer-events: none;
+    }
+
+    #loading.hidden {
+      opacity: 0;
+    }
+
+    @media (max-width: 820px) {
+      :root {
+        --panel-width: 250px;
+      }
+
+      #infoPanel {
+        padding-inline: 16px;
+      }
+
+      #bottomBar {
+        grid-template-columns: 1fr auto;
+        padding-inline: 12px;
+      }
+
+      #progressBlock {
+        display: none;
+      }
+
+      #caption {
+        max-width: 160px;
+      }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="loading">Loading 3D machine…</div>
+  <div id="sceneContainer" aria-label="Interactive 3D PET bottle to filament machine"></div>
+
+  <button id="insulationToggle" type="button" aria-pressed="false">
+    Insulation Enclosure OFF
+  </button>
+
+  <aside id="infoPanel" aria-live="polite">
+    <h1>Machine Inspector</h1>
+    <p class="subtitle">Click a colored component to inspect it. Click empty space to reset.</p>
+
+    <section id="componentCard">
+      <h2 id="componentName">Select a component</h2>
+      <div id="colorRow">
+        <span id="colorSwatch"></span>
+        <span id="colorHex">No component selected</span>
+      </div>
+      <p id="componentDescription">The machine uses a continuous left-to-right PET recycling flow.</p>
+      <p id="specLabel">Key specification</p>
+      <p id="componentSpec">Hover and click any transparent machine module to reveal details.</p>
+    </section>
+
+    <div id="legend" aria-label="Component color legend"></div>
+  </aside>
+
+  <section id="bottomBar" aria-label="Process playback controls">
+    <div id="captionBlock">
+      <p id="stepIndicator">Step 0 of 6</p>
+      <p id="caption">Press Play Process Step to begin the recycling sequence.</p>
+    </div>
+
+    <button id="stepButton" type="button">Play Process Step ▶</button>
+
+    <div id="progressBlock">
+      <div id="progressDots" aria-label="Process progress"></div>
+      <div id="processReadout"></div>
+    </div>
+  </section>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const container = document.getElementById("sceneContainer");
+    const loading = document.getElementById("loading");
+    const insulationButton = document.getElementById("insulationToggle");
+    const componentCard = document.getElementById("componentCard");
+    const componentName = document.getElementById("componentName");
+    const colorSwatch = document.getElementById("colorSwatch");
+    const colorHex = document.getElementById("colorHex");
+    const componentDescription = document.getElementById("componentDescription");
+    const componentSpec = document.getElementById("componentSpec");
+    const legend = document.getElementById("legend");
+    const stepButton = document.getElementById("stepButton");
+    const stepIndicator = document.getElementById("stepIndicator");
+    const caption = document.getElementById("caption");
+    const progressDots = document.getElementById("progressDots");
+    const processReadout = document.getElementById("processReadout");
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x071018, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+    camera.position.set(10.5, 7.5, 12);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(-0.2, 1.2, 0);
+    controls.minDistance = 7;
+    controls.maxDistance = 28;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    scene.add(new THREE.HemisphereLight(0xbbeeff, 0x18242d, 1.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 2.35);
+    keyLight.position.set(5, 10, 8);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x66ccff, 1.15);
+    rimLight.position.set(-8, 4, -6);
+    scene.add(rimLight);
+
+    const componentDefs = [
+      {
+        key: "input",
+        name: "Bottle Input Guide",
+        color: 0x39d7ff,
+        description: "Auto-centers the PET bottle so the user can drop it in without alignment.",
+        spec: "Guide tolerance: ±0.5mm; 38–55mm bottle-neck range."
+      },
+      {
+        key: "cutting",
+        name: "Cutting Module",
+        color: 0xff8a32,
+        description: "Slices the bottle wall into uniform 7–9mm strips using stacked bearings as width guides.",
+        spec: "Adjustable strip width: 7–9mm; replaceable hardened blade."
+      },
+      {
+        key: "drying",
+        name: "Drying Chamber",
+        color: 0x3a87ff,
+        description: "Removes moisture (target <0.3%) to prevent hydrolysis degradation during melting.",
+        spec: "Target moisture: <0.3%; heated chamber with active venting."
+      },
+      {
+        key: "extrusion",
+        name: "Extrusion Hotend",
+        color: 0xff3f3f,
+        description: "Heats PET strips to ~240°C and extrudes a 1.75mm filament.",
+        spec: "PID heater: ~240°C; 1.75mm nominal filament output."
+      },
+      {
+        key: "laser",
+        name: "Laser Diameter Sensor",
+        color: 0xff3bd4,
+        description: "Measures filament diameter in real time to ±0.01mm for closed-loop control.",
+        spec: "Laser measurement resolution: ±0.01mm; 100Hz sampling."
+      },
+      {
+        key: "traction",
+        name: "Traction Rollers",
+        color: 0x4cff91,
+        description: "Pulls filament at PID-adjusted speed to keep diameter stable at 1.75mm ±0.05mm.",
+        spec: "GT2 drive; 1.75mm ±0.05mm target with PID speed correction."
+      },
+      {
+        key: "spool",
+        name: "Spool Winder",
+        color: 0xffd83b,
+        description: "Winds finished filament onto a standard spool at matched tension.",
+        spec: "Standard 1kg spool; synchronized traverse and tension control."
+      },
+      {
+        key: "controller",
+        name: "Controller Board",
+        color: 0x9d62ff,
+        description: "Runs the PID loop, sequences startup, and shows status on the OLED.",
+        spec: "PID control loop, sequencer, OLED status display."
+      },
+      {
+        key: "power",
+        name: "Power Supply",
+        color: 0xaab2bd,
+        description: "12V/10A supply for heaters, motors, and electronics.",
+        spec: "12V DC / 10A; protected heater and motor rails."
+      }
+    ];
+
+    const componentMap = new Map();
+    const componentObjects = [];
+    let selectedComponent = null;
+    let hoveredComponent = null;
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+
+    function makeStandard(color, opacity = 0.55, metalness = 0.12) {
+      return new THREE.MeshStandardMaterial({
+        color,
+        transparent: true,
+        opacity,
+        roughness: 0.35,
+        metalness,
+        emissive: color,
+        emissiveIntensity: 0.035,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function makeMesh(geometry, material, name = "") {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.name = name;
+      return mesh;
+    }
+
+    function makeBox(size, material, position = [0, 0, 0], name = "") {
+      const mesh = makeMesh(new THREE.BoxGeometry(...size), material, name);
+      mesh.position.set(...position);
+      return mesh;
+    }
+
+    function makeCylinder(radius, height, material, position = [0, 0, 0], segments = 24) {
+      const mesh = makeMesh(new THREE.CylinderGeometry(radius, radius, height, segments), material);
+      mesh.position.set(...position);
+      return mesh;
+    }
+
+    function makeOutline(mesh) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry, 25);
+      const outline = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.82,
+          depthTest: false
+        })
+      );
+      outline.name = "componentOutline";
+      outline.scale.setScalar(1.025);
+      outline.visible = false;
+      outline.renderOrder = 5;
+      mesh.add(outline);
+      return outline;
+    }
+
+    function registerComponent(def, group) {
+      group.userData.component = def.key;
+      group.traverse((child) => {
+        if (child.isMesh) {
+          child.userData.component = def.key;
+          if (Array.isArray(child.material)) {
+            child.material.forEach((mat) => {
+              mat.baseOpacity = mat.opacity;
+              mat.targetOpacity = mat.opacity;
+            });
+          } else {
+            child.material.baseOpacity = child.material.opacity;
+            child.material.targetOpacity = child.material.opacity;
+          }
+          makeOutline(child);
+        }
+      });
+      const record = { def, group, baseOpacity: 0.55 };
+      componentMap.set(def.key, record);
+      componentObjects.push(record);
+      return record;
+    }
+
+    function setComponentOpacity(record, target) {
+      record.group.traverse((child) => {
+        if (!child.isMesh) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((mat) => {
+          mat.targetOpacity = target;
+        });
+      });
+    }
+
+    function setComponentEmissive(record, intensity) {
+      record.group.traverse((child) => {
+        if (!child.isMesh) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((mat) => {
+          mat.targetEmissive = intensity;
+        });
+      });
+    }
+
+    function setOutline(record, visible) {
+      record.group.traverse((child) => {
+        if (child.name === "componentOutline") child.visible = visible;
+      });
+    }
+
+    function updateComponentMaterials() {
+      componentObjects.forEach((record) => {
+        record.group.traverse((child) => {
+          if (!child.isMesh) return;
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((mat) => {
+            mat.opacity += (mat.targetOpacity - mat.opacity) * 0.12;
+            const current = mat.emissiveIntensity ?? 0;
+            const target = mat.targetEmissive ?? 0.035;
+            mat.emissiveIntensity += (target - current) * 0.12;
+          });
+        });
+      });
+    }
+
+    function updateInspectionState() {
+      componentObjects.forEach((record) => {
+        const selected = record.def.key === selectedComponent;
+        const hovered = record.def.key === hoveredComponent;
+        setComponentOpacity(record, selected ? 0.92 : selectedComponent ? 0.3 : 0.55);
+        setComponentEmissive(record, selected ? 0.65 : hovered ? 0.18 : 0.035);
+        setOutline(record, selected);
+      });
+    }
+
+    function showComponent(def) {
+      selectedComponent = def.key;
+      componentCard.classList.add("selected");
+      componentName.textContent = def.name;
+      colorSwatch.style.background = "#" + def.color.toString(16).padStart(6, "0");
+      colorSwatch.style.boxShadow = `0 0 14px #${def.color.toString(16).padStart(6, "0")}`;
+      colorHex.textContent = "#" + def.color.toString(16).padStart(6, "0").toUpperCase();
+      componentDescription.textContent = def.description;
+      componentSpec.textContent = def.spec;
+      updateInspectionState();
+    }
+
+    function resetInspection() {
+      selectedComponent = null;
+      componentCard.classList.remove("selected");
+      componentName.textContent = "Select a component";
+      colorSwatch.style.background = "#60717d";
+      colorSwatch.style.boxShadow = "0 0 12px rgba(255,255,255,.12)";
+      colorHex.textContent = "No component selected";
+      componentDescription.textContent = "The machine uses a continuous left-to-right PET recycling flow.";
+      componentSpec.textContent = "Hover and click any transparent machine module to reveal details.";
+      updateInspectionState();
+    }
+
+    function createFrame() {
+      const frame = new THREE.Group();
+      const railMat = makeStandard(0x7f8e99, 0.82, 0.75);
+      const darkMat = makeStandard(0x253744, 0.9, 0.55);
+
+      const base = makeBox([14.6, 0.25, 4.2], darkMat, [0, 0.12, 0], "2020 base");
+      frame.add(base);
+
+      [-1.85, 1.85].forEach((z) => {
+        const rail = makeBox([14.2, 0.22, 0.22], railMat, [0, 0.42, z], "2020 rail");
+        frame.add(rail);
+      });
+
+      [-7, -4.4, -1.8, 0.8, 3.4, 6.2].forEach((x) => {
+        [-1.85, 1.85].forEach((z) => {
+          const post = makeBox([0.22, 2.35, 0.22], railMat, [x, 1.38, z], "2020 post");
+          frame.add(post);
+        });
+      });
+
+      const crossMat = makeStandard(0x536875, 0.72, 0.55);
+      [-6.4, -3.6, -0.8, 2, 4.8].forEach((x) => {
+        const cross = makeBox([0.18, 0.18, 3.6], crossMat, [x, 0.45, 0], "frame cross");
+        frame.add(cross);
+      });
+      scene.add(frame);
+    }
+
+    function createBottleGuide() {
+      const def = componentDefs.find((item) => item.key === "input");
+      const group = new THREE.Group();
+      group.position.set(-6.55, 0, 0);
+      const mat = makeStandard(def.color, 0.48);
+
+      const ring = makeMesh(new THREE.TorusGeometry(0.72, 0.09, 12, 32), mat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 1.35;
+      group.add(ring);
+
+      [-0.7, 0.7].forEach((z) => {
+        const guide = makeBox([1.15, 0.12, 0.12], mat, [0, 1.15, z]);
+        guide.rotation.z = z > 0 ? -0.18 : 0.18;
+        group.add(guide);
+      });
+
+      const brace = makeBox([0.18, 1.15, 1.55], mat, [0, 1.15, 0]);
+      group.add(brace);
+
+      const label = makeBox([0.55, 0.25, 0.28], makeStandard(0x0b657c, 0.78), [0, 1.92, 0]);
+      group.add(label);
+      registerComponent(def, group);
+      scene.add(group);
+      return group;
+    }
+
+    function createCuttingModule() {
+      const def = componentDefs.find((item) => item.key === "cutting");
+      const group = new THREE.Group();
+      group.position.set(-4.65, 0, 0);
+      const mat = makeStandard(def.color, 0.5);
+      const dark = makeStandard(0x8d3b10, 0.78, 0.5);
+
+      const housing = makeBox([1.35, 1.3, 1.65], mat, [0, 1.15, 0]);
+      group.add(housing);
+
+      const blade = makeBox([0.16, 0.95, 1.1], dark, [0, 1.15, 0], "cuttingBlade");
+      blade.rotation.z = -0.12;
+      group.add(blade);
+
+      const bearingMat = makeStandard(0xffb071, 0.7, 0.65);
+      [-0.42, 0, 0.42].forEach((z, index) => {
+        const bearing = makeCylinder(0.22, 0.18, bearingMat, [0.5, 1.25, z], 24);
+        bearing.rotation.z = Math.PI / 2;
+        bearing.name = "bearing-" + index;
+        group.add(bearing);
+      });
+
+      const guide = makeBox([0.15, 0.22, 1.45], mat, [0.55, 0.73, 0]);
+      group.add(guide);
+      registerComponent(def, group);
+      scene.add(group);
+      return { group, blade };
+    }
+
+    function createDryingChamber() {
+      const def = componentDefs.find((item) => item.key === "drying");
+      const group = new THREE.Group();
+      group.position.set(-2.55, 0, 0);
+      const mat = makeStandard(def.color, 0.42);
+      const shell = makeBox([1.85, 1.6, 1.9], mat, [0, 1.25, 0]);
+      group.add(shell);
+
+      const floor = makeBox([1.72, 0.12, 1.72], makeStandard(0x1e69b6, 0.72), [0, 0.56, 0]);
+      group.add(floor);
+
+      const ventMat = makeStandard(0x77b9ff, 0.62);
+      [-0.65, 0, 0.65].forEach((z) => {
+        const vent = makeBox([1.45, 0.08, 0.1], ventMat, [0, 1.85, z]);
+        group.add(vent);
+      });
+
+      const display = makeBox([0.48, 0.32, 0.08], makeStandard(0x123251, 0.92), [0.52, 1.36, 0.97]);
+      group.add(display);
+      registerComponent(def, group);
+      scene.add(group);
+      return group;
+    }
+
+    function createExtrusionHotend() {
+      const def = componentDefs.find((item) => item.key === "extrusion");
+      const group = new THREE.Group();
+      group.position.set(-0.55, 0, 0);
+      const mat = makeStandard(def.color, 0.53);
+      const dark = makeStandard(0x6e1919, 0.82, 0.6);
+
+      const block = makeBox([1.15, 1.15, 1.15], mat, [0, 1.38, 0]);
+      group.add(block);
+
+      const heater = makeCylinder(0.28, 0.72, dark, [0, 1.28, 0.68], 20);
+      heater.rotation.x = Math.PI / 2;
+      group.add(heater);
+
+      const nozzle = makeMesh(new THREE.CylinderGeometry(0.13, 0.28, 0.55, 24), dark);
+      nozzle.position.set(0, 0.63, 0);
+      group.add(nozzle);
+
+      const feed = makeBox([0.25, 0.9, 0.25], mat, [0, 2.15, 0]);
+      group.add(feed);
+      registerComponent(def, group);
+      scene.add(group);
+      return group;
+    }
+
+    function createLaserSensor() {
+      const def = componentDefs.find((item) => item.key === "laser");
+      const group = new THREE.Group();
+      group.position.set(1.25, 0, 0);
+      const mat = makeStandard(def.color, 0.5);
+
+      const ring = makeMesh(new THREE.TorusGeometry(0.48, 0.07, 12, 40), mat);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.y = 1.18;
+      group.add(ring);
+
+      const housing = makeBox([0.9, 0.85, 0.95], mat, [0, 1.18, 0]);
+      group.add(housing);
+
+      const beam = makeBox([0.08, 0.08, 0.72], makeStandard(0xff8cec, 0.68), [0, 1.18, 0]);
+      group.add(beam);
+      registerComponent(def, group);
+      scene.add(group);
+      return { group, ring };
+    }
+
+    function createTractionRollers() {
+      const def = componentDefs.find((item) => item.key === "traction");
+      const group = new THREE.Group();
+      group.position.set(3.05, 0, 0);
+      const mat = makeStandard(def.color, 0.49);
+      const rollerMat = makeStandard(0x1d8d55, 0.82, 0.7);
+
+      [-0.42, 0.42].forEach((z) => {
+        const roller = makeCylinder(0.38, 1.05, rollerMat, [0, 1.1, z], 24);
+        roller.rotation.z = Math.PI / 2;
+        group.add(roller);
+      });
+
+      const belt = makeBox([1.25, 0.09, 1.24], mat, [0, 1.1, 0]);
+      group.add(belt);
+
+      const motor = makeCylinder(0.48, 0.85, mat, [0.7, 1.2, 0], 24);
+      motor.rotation.z = Math.PI / 2;
+      group.add(motor);
+
+      const motorCap = makeCylinder(0.55, 0.12, makeStandard(0x143b2a, 0.88), [1.13, 1.2, 0], 24);
+      motorCap.rotation.z = Math.PI / 2;
+      group.add(motorCap);
+      registerComponent(def, group);
+      scene.add(group);
+      return { group, rollers: group.children.filter((child) => child.isMesh && child.geometry.type === "CylinderGeometry") };
+    }
+
+    function createSpoolWinder() {
+      const def = componentDefs.find((item) => item.key === "spool");
+      const group = new THREE.Group();
+      group.position.set(5.35, 0, 0);
+      const mat = makeStandard(def.color, 0.48);
+      const spoolAssembly = new THREE.Group();
+      spoolAssembly.position.y = 1.35;
+
+      [-0.62, 0.62].forEach((x) => {
+        const flange = makeCylinder(0.72, 0.11, mat, [x, 0, 0], 32);
+        flange.rotation.z = Math.PI / 2;
+        spoolAssembly.add(flange);
+      });
+
+      const core = makeCylinder(0.43, 1.2, makeStandard(0xb98f19, 0.78, 0.35), [0, 0, 0], 32);
+      core.rotation.z = Math.PI / 2;
+      spoolAssembly.add(core);
+
+      const supportMat = makeStandard(0x7d6517, 0.7);
+      [-0.86, 0.86].forEach((x) => {
+        const support = makeBox([0.16, 1.15, 0.16], supportMat, [x, -0.55, 0]);
+        spoolAssembly.add(support);
+      });
+
+      group.add(spoolAssembly);
+      registerComponent(def, group);
+      scene.add(group);
+      return { group, spoolAssembly };
+    }
+
+    function createController() {
+      const def = componentDefs.find((item) => item.key === "controller");
+      const group = new THREE.Group();
+      group.position.set(1.4, 0, 1.55);
+      const mat = makeStandard(def.color, 0.54);
+      const board = makeBox([1.55, 0.16, 1.1], mat, [0, 1.02, 0]);
+      group.add(board);
+
+      const oled = makeBox([0.64, 0.09, 0.34], makeStandard(0x202030, 0.95), [0.18, 1.12, 0]);
+      group.add(oled);
+
+      const chip = makeBox([0.38, 0.14, 0.38], makeStandard(0x542d92, 0.82), [-0.42, 1.13, 0.2]);
+      group.add(chip);
+
+      const pinMat = makeStandard(0xd4c2ff, 0.7);
+      [-0.54, -0.18, 0.18, 0.54].forEach((x) => {
+        const pin = makeBox([0.09, 0.07, 0.09], pinMat, [x, 1.13, -0.34]);
+        group.add(pin);
+      });
+      registerComponent(def, group);
+      scene.add(group);
+      return group;
+    }
+
+    function createPowerSupply() {
+      const def = componentDefs.find((item) => item.key === "power");
+      const group = new THREE.Group();
+      group.position.set(4.15, 0, 1.58);
+      const mat = makeStandard(def.color, 0.48, 0.3);
+      const supply = makeBox([1.45, 0.92, 1.15], mat, [0, 0.98, 0]);
+      group.add(supply);
+
+      const fan = makeCylinder(0.32, 0.07, makeStandard(0x4d5963, 0.72), [0, 1.02, 0.61], 24);
+      fan.rotation.x = Math.PI / 2;
+      group.add(fan);
+
+      const ventMat = makeStandard(0x65717c, 0.7);
+      [-0.42, -0.21, 0, 0.21, 0.42].forEach((z) => {
+        const vent = makeBox([0.7, 0.06, 0.06], ventMat, [0, 1.25, z]);
+        group.add(vent);
+      });
+      registerComponent(def, group);
+      scene.add(group);
+      return group;
+    }
+
+    function createInsulation() {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x18303e,
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+
+      const panels = [
+        [14.5, 3.2, 0.11, 0, 1.8, -2.15],
+        [14.5, 3.2, 0.11, 0, 1.8, 2.15],
+        [14.5, 0.11, 4.3, 0, 3.35, 0],
+        [0.11, 3.2, 4.3, -7.2, 1.8, 0],
+        [0.11, 3.2, 4.3, 7.2, 1.8, 0]
+      ];
+
+      panels.forEach((p) => {
+        const panel = makeMesh(new THREE.BoxGeometry(p[0], p[1], p[2]), mat.clone());
+        panel.position.set(p[3], p[4], p[5]);
+        group.add(panel);
+      });
+      group.visible = false;
+      scene.add(group);
+      return { group, targetOpacity: 0, currentOpacity: 0 };
+    }
+
+    function createProcessObjects() {
+      const bottle = new THREE.Group();
+      const bottleMat = makeStandard(0x88efff, 0.38);
+      const body = makeCylinder(0.42, 1.25, bottleMat, [0, 0.62, 0], 24);
+      const neck = makeCylinder(0.16, 0.35, bottleMat, [0, 1.42, 0], 20);
+      const cap = makeCylinder(0.19, 0.12, makeStandard(0x4d8291, 0.72), [0, 1.64, 0], 20);
+      bottle.add(body, neck, cap);
+      bottle.visible = false;
+      scene.add(bottle);
+
+      const strips = new THREE.Group();
+      const stripMat = makeStandard(0x67dcff, 0.72);
+      for (let i = 0; i < 5; i++) {
+        const strip = makeBox([0.85, 0.04, 0.12], stripMat, [0, 1.02, (i - 2) * 0.19]);
+        strip.userData.baseZ = strip.position.z;
+        strips.add(strip);
+      }
+      strips.visible = false;
+      scene.add(strips);
+
+      const dryingStrips = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const strip = makeBox([0.7, 0.035, 0.11], makeStandard(0x77baff, 0.72), [0, 1.03, (i - 1) * 0.22]);
+        dryingStrips.add(strip);
+      }
+      dryingStrips.visible = false;
+      scene.add(dryingStrips);
+
+      const heatWaves = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const wave = makeMesh(
+          new THREE.TorusGeometry(0.38 + i * 0.16, 0.018, 8, 32, Math.PI),
+          new THREE.MeshBasicMaterial({ color: 0x55a8ff, transparent: true, opacity: 0.7 })
+        );
+        wave.rotation.z = Math.PI / 2;
+        wave.position.set(-2.55, 1.25 + i * 0.12, 0);
+        heatWaves.add(wave);
+      }
+      heatWaves.visible = false;
+      scene.add(heatWaves);
+
+      const moistureCount = 42;
+      const moisturePositions = new Float32Array(moistureCount * 3);
+      for (let i = 0; i < moistureCount; i++) {
+        moisturePositions[i * 3] = -2.55 + (Math.random() - 0.5) * 1.3;
+        moisturePositions[i * 3 + 1] = 0.75 + Math.random() * 1.3;
+        moisturePositions[i * 3 + 2] = (Math.random() - 0.5) * 1.3;
+      }
+      const moistureGeometry = new THREE.BufferGeometry();
+      moistureGeometry.setAttribute("position", new THREE.BufferAttribute(moisturePositions, 3));
+      const moisture = new THREE.Points(
+        moistureGeometry,
+        new THREE.PointsMaterial({ color: 0x88d8ff, size: 0.045, transparent: true, opacity: 0.75 })
+      );
+      moisture.visible = false;
+      scene.add(moisture);
+
+      const hotStrips = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const strip = makeBox([0.7, 0.04, 0.11], makeStandard(0xff6b45, 0.78), [0, 1.03, (i - 1) * 0.22]);
+        hotStrips.add(strip);
+      }
+      hotStrips.visible = false;
+      scene.add(hotStrips);
+
+      const filamentMat = makeStandard(0xff4a3d, 0.9, 0.15);
+      const filament = makeMesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 12), filamentMat);
+      filament.rotation.z = Math.PI / 2;
+      filament.visible = false;
+      scene.add(filament);
+
+      const windingGeometry = new THREE.BufferGeometry();
+      const windingPositions = new Float32Array(180 * 3);
+      windingGeometry.setAttribute("position", new THREE.BufferAttribute(windingPositions, 3));
+      const winding = new THREE.Line(
+        windingGeometry,
+        new THREE.LineBasicMaterial({ color: 0xffe669, transparent: true, opacity: 0.95 })
+      );
+      winding.visible = false;
+      scene.add(winding);
+
+      return {
+        bottle,
+        strips,
+        dryingStrips,
+        heatWaves,
+        moisture,
+        hotStrips,
+        filament,
+        winding
+      };
+    }
+
+    createFrame();
+    createBottleGuide();
+    const cuttingModule = createCuttingModule();
+    createDryingChamber();
+    createExtrusionHotend();
+    const laserSensor = createLaserSensor();
+    const tractionModule = createTractionRollers();
+    const spoolModule = createSpoolWinder();
+    createController();
+    createPowerSupply();
+    const insulation = createInsulation();
+    const processObjects = createProcessObjects();
+
+    const stepCaptions = [
+      "Press Play Process Step to begin the recycling sequence.",
+      "Insert Bottle — the bottle slides into the guide and auto-centers.",
+      "Cut into Strips — the blade slices the wall and bearings set the strip width.",
+      "Dry — moisture leaves the strips while the chamber humidity drops.",
+      "Extrude — PET heats to molten red and a 1.75mm filament emerges.",
+      "Measure & Pull — laser diameter control stabilizes the filament via PID.",
+      "Wind — the spool takes up the finished 1.75mm filament."
+    ];
+
+    for (let i = 0; i < 6; i++) {
+      const dot = document.createElement("span");
+      dot.className = "progressDot";
+      progressDots.appendChild(dot);
+    }
+
+    componentDefs.forEach((def) => {
+      const item = document.createElement("div");
+      item.className = "legendItem";
+      const dot = document.createElement("span");
+      dot.className = "legendDot";
+      dot.style.background = "#" + def.color.toString(16).padStart(6, "0");
+      const label = document.createElement("span");
+      label.textContent = def.name;
+      item.append(dot, label);
+      legend.appendChild(item);
+    });
+
+    let insulationOn = false;
+    insulationButton.addEventListener("click", () => {
+      insulationOn = !insulationOn;
+      insulationButton.classList.toggle("on", insulationOn);
+      insulationButton.setAttribute("aria-pressed", String(insulationOn));
+      insulationButton.textContent = `Insulation Enclosure ${insulationOn ? "ON" : "OFF"}`;
+      insulation.targetOpacity = insulationOn ? 0.22 : 0;
+      insulation.group.visible = true;
+    });
+
+    let processStep = 0;
+    let processElapsed = 0;
+
+    function setProcessVisibility(step) {
+      processObjects.bottle.visible = step === 1;
+      processObjects.strips.visible = step === 2;
+      processObjects.dryingStrips.visible = step === 3;
+      processObjects.heatWaves.visible = step === 3;
+      processObjects.moisture.visible = step === 3;
+      processObjects.hotStrips.visible = step === 4;
+      processObjects.filament.visible = step === 4 || step === 5 || step === 6;
+      processObjects.winding.visible = step === 6;
+    }
+
+    function resetProcessObjects() {
+      setProcessVisibility(0);
+      processReadout.textContent = "";
+      processObjects.bottle.position.set(-9.5, 0.3, 0);
+      processObjects.bottle.scale.setScalar(1);
+      processObjects.strips.position.set(-4.65, 0, 0);
+      processObjects.dryingStrips.position.set(-3.45, 0, 0);
+      processObjects.hotStrips.position.set(-1.55, 0, 0);
+      processObjects.filament.scale.set(1, 1, 1);
+      processObjects.filament.position.set(0.35, 1.02, 0);
+      processObjects.winding.geometry.setDrawRange(0, 0);
+      cuttingModule.blade.position.y = 1.15;
+      tractionModule.rollers.forEach((roller) => { roller.rotation.y = 0; });
+      spoolModule.spoolAssembly.rotation.x = 0;
+    }
+
+    function updateProgressUI() {
+      stepIndicator.textContent = `Step ${processStep} of 6`;
+      caption.textContent = stepCaptions[processStep];
+      Array.from(progressDots.children).forEach((dot, index) => {
+        dot.classList.toggle("active", index < processStep);
+      });
+      stepButton.textContent = processStep === 6 ? "Reset ↺" : "Play Process Step ▶";
+    }
+
+    stepButton.addEventListener("click", () => {
+      if (processStep >= 6) {
+        processStep = 0;
+        processElapsed = 0;
+        resetProcessObjects();
+        updateProgressUI();
+        return;
+      }
+      processStep += 1;
+      processElapsed = 0;
+      setProcessVisibility(processStep);
+      updateProgressUI();
+    });
+
+    function animateStep(delta) {
+      processElapsed += delta;
+      const t = processElapsed % 3.2;
+      const phase = t / 3.2;
+      const pingpong = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+
+      if (processStep === 1) {
+        const travel = THREE.MathUtils.smoothstep(phase, 0.05, 0.72);
+        processObjects.bottle.position.x = THREE.MathUtils.lerp(-9.5, -6.55, travel);
+        processObjects.bottle.position.z = Math.sin(phase * Math.PI * 3) * (1 - travel) * 0.2;
+        processObjects.bottle.scale.setScalar(1 + Math.sin(phase * Math.PI * 2) * 0.035);
+        processReadout.textContent = "Guide: auto-centering";
+      }
+
+      if (processStep === 2) {
+        cuttingModule.blade.position.y = 1.15 + Math.sin(phase * Math.PI * 6) * 0.28;
+        processObjects.strips.position.x = -4.65 + pingpong * 1.45;
+        processObjects.strips.children.forEach((strip, i) => {
+          strip.position.z = strip.userData.baseZ + Math.sin(phase * Math.PI * 4 + i) * 0.05;
+        });
+        processReadout.textContent = "Strip width: 8.0mm";
+      }
+
+      if (processStep === 3) {
+        processObjects.dryingStrips.position.x = -3.45 + pingpong * 2.25;
+        processObjects.heatWaves.children.forEach((wave, i) => {
+          wave.scale.setScalar(0.8 + pingpong * 0.45 + i * 0.08);
+          wave.material.opacity = 0.15 + (1 - pingpong) * 0.5;
+        });
+        const moisturePositions = processObjects.moisture.geometry.attributes.position.array;
+        for (let i = 0; i < moisturePositions.length / 3; i++) {
+          moisturePositions[i * 3 + 1] += delta * (0.18 + (i % 5) * 0.025);
+          if (moisturePositions[i * 3 + 1] > 2.35) {
+            moisturePositions[i * 3 + 1] = 0.75;
+          }
+        }
+        processObjects.moisture.geometry.attributes.position.needsUpdate = true;
+        processReadout.textContent = `Humidity: ${(0.65 - pingpong * 0.38).toFixed(2)}%`;
+      }
+
+      if (processStep === 4) {
+        processObjects.hotStrips.position.x = -1.55 + pingpong * 1.25;
+        processObjects.hotStrips.children.forEach((strip) => {
+          strip.material.color.setHex(0xff6b45);
+          strip.material.emissiveIntensity = 0.28 + pingpong * 0.55;
+        });
+        const filamentLength = THREE.MathUtils.smoothstep(phase, 0.15, 0.75) * 2.2;
+        processObjects.filament.position.x = -0.55 + filamentLength * 0.5;
+        processObjects.filament.scale.y = Math.max(0.001, filamentLength);
+        processObjects.filament.material.color.setHex(0xff4a3d);
+        processReadout.textContent = "Hotend: 240°C";
+      }
+
+      if (processStep === 5) {
+        const diameter = 1.75 + Math.sin(phase * Math.PI * 8) * (1 - pingpong) * 0.08;
+        laserSensor.ring.scale.setScalar(1 + Math.sin(phase * Math.PI * 12) * 0.08);
+        laserSensor.ring.material.emissiveIntensity = 0.45 + Math.sin(phase * Math.PI * 8) * 0.25;
+        tractionModule.rollers.forEach((roller) => {
+          roller.rotation.y += delta * 8;
+        });
+        processObjects.filament.position.x = 1.1;
+        processObjects.filament.scale.y = 3.2;
+        processReadout.textContent = `Diameter: ${diameter.toFixed(2)}mm`;
+      }
+
+      if (processStep === 6) {
+        spoolModule.spoolAssembly.rotation.x += delta * 5.2;
+        const drawCount = Math.floor(THREE.MathUtils.smoothstep(phase, 0.08, 0.92) * 180);
+        const positions = processObjects.winding.geometry.attributes.position.array;
+        for (let i = 0; i < 180; i++) {
+          const localPhase = i / 179;
+          const angle = localPhase * Math.PI * 22;
+          positions[i * 3] = 5.35 + (localPhase - 0.5) * 1.15;
+          positions[i * 3 + 1] = 1.35 + Math.cos(angle) * 0.54;
+          positions[i * 3 + 2] = Math.sin(angle) * 0.54;
+        }
+        processObjects.winding.geometry.attributes.position.needsUpdate = true;
+        processObjects.winding.geometry.setDrawRange(0, drawCount);
+        processReadout.textContent = "Done: 1.75mm filament ready";
+      }
+    }
+
+    function updateInsulation() {
+      insulation.currentOpacity += (insulation.targetOpacity - insulation.currentOpacity) * 0.12;
+      insulation.group.children.forEach((panel) => {
+        panel.material.opacity = insulation.currentOpacity;
+      });
+      if (!insulationOn && insulation.currentOpacity < 0.002) {
+        insulation.group.visible = false;
+      }
+    }
+
+    function getComponentFromEvent(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const intersects = raycaster.intersectObjects(scene.children, true);
+      for (const hit of intersects) {
+        const key = hit.object.userData.component;
+        if (key && componentMap.has(key)) return componentMap.get(key);
+      }
+      return null;
+    }
+
+    renderer.domElement.addEventListener("pointermove", (event) => {
+      const record = getComponentFromEvent(event);
+      hoveredComponent = record ? record.def.key : null;
+      renderer.domElement.style.cursor = record ? "pointer" : "grab";
+      updateInspectionState();
+    });
+
+    renderer.domElement.addEventListener("pointerdown", (event) => {
+      const record = getComponentFromEvent(event);
+      if (record) showComponent(record.def);
+      else resetInspection();
+    });
+
+    function resize() {
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      renderer.setSize(width, height, false);
+      camera.aspect = width / Math.max(1, height);
+      camera.updateProjectionMatrix();
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+    resetInspection();
+    resetProcessObjects();
+    updateProgressUI();
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      controls.update();
+      updateComponentMaterials();
+      updateInsulation();
+      animateStep(delta);
+      renderer.render(scene, camera);
+    }
+
+    animate();
+    requestAnimationFrame(() => {
+      loading.classList.add("hidden");
+      setTimeout(() => loading.remove(), 500);
+    });
+  </script>
+</body>
+</html>
